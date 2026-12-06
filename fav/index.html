@@ -545,6 +545,137 @@ html[data-skin="night"] .modal-card {
   border-radius: 999px;
   box-shadow: 0 10px 30px rgba(20, 30, 24, 0.2);
 }
+/* ---------- 隐藏收藏（管理功能） ---------- */
+
+/* 卡片本身是 flex 容器，没有定位上下文，这里补上，供右上角按钮定位 */
+.card { position: relative; }
+
+/* 卡片右上角的隐藏按钮：只有登录后（body.is-admin）才出现 */
+.card .hide-btn {
+  display: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease, background 0.18s ease;
+}
+
+body.is-admin .card .hide-btn { display: flex; }
+.card:hover .hide-btn,
+.card:focus-within .hide-btn,
+.card .hide-btn:focus-visible { opacity: 1; }
+.card .hide-btn:hover { background: rgba(176, 58, 58, 0.92); }
+
+/* 工具栏右侧的「已隐藏 N」 */
+.hidden-btn {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-mid);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hidden-btn b { color: var(--ink); font-weight: 600; }
+.hidden-btn:hover { border-color: var(--sage); color: var(--sage-deep); }
+
+/* 页脚的管理入口，低调一点 */
+.foot-admin {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  opacity: 0.55;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 0 4px;
+  transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.foot-admin:hover,
+.foot-admin:focus-visible { opacity: 1; color: var(--sage-deep); }
+
+/* 登录密码框 */
+.admin-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-input:focus { outline: 2px solid var(--sage); outline-offset: 1px; }
+
+.modal-card-wide { max-width: 560px; }
+
+/* 已隐藏列表 */
+.hidden-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.hidden-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.hidden-list .hl-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-list .hl-time {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.hidden-list .hl-back {
+  flex: none;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--sage-deep);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.hidden-list .hl-back:hover { border-color: var(--sage); }
+.hidden-list li.hl-empty { justify-content: center; color: var(--ink-soft); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -597,6 +728,9 @@ html[data-skin="night"] .modal-card {
     </div>
 
     <span class="stat" id="stat" aria-live="polite"></span>
+
+    <!-- 登录后才出现：查看/恢复已隐藏的收藏 -->
+    <button class="hidden-btn" id="hiddenBtn" type="button" hidden>已隐藏 <b id="hiddenNum">0</b></button>
   </div>
 
   <!-- 状态占位：失败 / 空 / 搜不到 -->
@@ -610,7 +744,10 @@ html[data-skin="night"] .modal-card {
 
 </main>
 
-<footer class="wrap foot">© 2026 zzz513.xyz</footer>
+<footer class="wrap foot">
+  © 2026 zzz513.xyz
+  <button class="foot-admin" id="adminBtn" type="button" aria-label="站点管理" title="站点管理">⚙</button>
+</footer>
 
 <!-- 强制刷新：图形验证码 -->
 <div class="modal" id="refreshModal" hidden>
@@ -630,6 +767,39 @@ html[data-skin="night"] .modal-card {
     <div class="modal-actions">
       <button class="modal-cancel" id="refreshCancel" type="button">取消</button>
       <button class="modal-ok" id="refreshOk" type="button">确认刷新</button>
+    </div>
+  </div>
+</div>
+
+<!-- 管理登录 -->
+<div class="modal" id="adminModal" hidden>
+  <div class="modal-mask" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <button class="modal-x" id="adminClose" type="button" aria-label="关闭">×</button>
+    <h2 id="adminTitle">站点管理</h2>
+    <p class="modal-desc">登录后每张卡片会出现「隐藏」按钮，也可以在这里恢复已隐藏的收藏。</p>
+    <input class="admin-input" id="adminPwd" type="password" placeholder="管理密码"
+           autocomplete="current-password" aria-label="管理密码">
+    <p class="modal-msg" id="adminMsg" role="status"></p>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="adminCancel" type="button">取消</button>
+      <button class="modal-ok" id="adminOk" type="button">登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 已隐藏列表（登录后） -->
+<div class="modal" id="hiddenModal" hidden>
+  <div class="modal-mask" data-close="1"></div>
+  <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="hiddenTitle">
+    <button class="modal-x" id="hiddenClose" type="button" aria-label="关闭">×</button>
+    <h2 id="hiddenTitle">已隐藏的收藏</h2>
+    <p class="modal-desc">这些内容访客看不到。点「恢复」会重新出现在列表里。</p>
+    <ul class="hidden-list" id="hiddenList"></ul>
+    <p class="modal-msg" id="hiddenMsg" role="status"></p>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="logoutBtn" type="button">退出登录</button>
+      <button class="modal-ok" id="hiddenDone" type="button">关闭</button>
     </div>
   </div>
 </div>
@@ -658,7 +828,8 @@ html[data-skin="night"] .modal-card {
     view: [],         // 过滤 + 排序后
     page: 1,
     q: '',
-    sort: 'desc'
+    sort: 'desc',
+    hidden: {}        // bvid -> true，管理员隐藏的条目
   };
 
   var el = {
@@ -679,7 +850,22 @@ html[data-skin="night"] .modal-card {
     refreshOk: document.getElementById('refreshOk'),
     refreshCancel: document.getElementById('refreshCancel'),
     refreshClose: document.getElementById('refreshClose'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    hiddenBtn: document.getElementById('hiddenBtn'),
+    hiddenNum: document.getElementById('hiddenNum'),
+    adminBtn: document.getElementById('adminBtn'),
+    adminModal: document.getElementById('adminModal'),
+    adminPwd: document.getElementById('adminPwd'),
+    adminMsg: document.getElementById('adminMsg'),
+    adminOk: document.getElementById('adminOk'),
+    adminCancel: document.getElementById('adminCancel'),
+    adminClose: document.getElementById('adminClose'),
+    hiddenModal: document.getElementById('hiddenModal'),
+    hiddenList: document.getElementById('hiddenList'),
+    hiddenMsg: document.getElementById('hiddenMsg'),
+    hiddenClose: document.getElementById('hiddenClose'),
+    hiddenDone: document.getElementById('hiddenDone'),
+    logoutBtn: document.getElementById('logoutBtn')
   };
 
   /* ---------------------------------------------------------------- 工具 */
@@ -781,6 +967,7 @@ html[data-skin="night"] .modal-card {
     a.setAttribute('aria-label', (item.title || '未命名视频') + '，在新标签页打开 B 站');
     a.appendChild(coverNode(item));
     a.appendChild(bodyNode(item));
+    if (readAdmin()) a.appendChild(hideButton(item));
     return a;
   }
 
@@ -788,7 +975,8 @@ html[data-skin="night"] .modal-card {
 
   function applyFilter() {
     var q = state.q.trim().toLowerCase();
-    var rows = state.all;
+    /* 先剔掉管理员隐藏的，再按关键词过滤 */
+    var rows = state.all.filter(function (it) { return !isHidden(it); });
 
     if (q) {
       rows = rows.filter(function (it) {
@@ -884,7 +1072,8 @@ html[data-skin="night"] .modal-card {
   }
 
   function renderStat() {
-    var total = state.all.length;
+    var visible = state.all.filter(function (it) { return !isHidden(it); });
+    var total = visible.length;
     var matched = state.view.length;
 
     el.stat.textContent = '';
@@ -896,6 +1085,12 @@ html[data-skin="night"] .modal-card {
 
     if (state.q.trim() && matched !== total) {
       el.stat.appendChild(document.createTextNode(' · 匹配 ' + matched + ' 个'));
+    }
+
+    /* 隐藏数量只给管理员看，访客不必知道 */
+    var hidden = hiddenCount();
+    if (hidden && readAdmin()) {
+      el.stat.appendChild(document.createTextNode(' · 已隐藏 ' + hidden + ' 个'));
     }
   }
 
@@ -1173,6 +1368,274 @@ html[data-skin="night"] .modal-card {
     });
   }
 
+  /* ---------------------------------------------------------------- 隐藏收藏 */
+
+  var ADMIN_KEY = 'zzz513.admin';
+
+  function readAdmin() {
+    try {
+      var raw = localStorage.getItem(ADMIN_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (!obj || !obj.token) return null;
+      if (obj.expiresAt && Date.now() > Number(obj.expiresAt)) return null;
+      return obj;
+    } catch (e) { return null; }
+  }
+
+  function saveAdmin(token, expiresAt) {
+    try {
+      localStorage.setItem(ADMIN_KEY, JSON.stringify({ token: token, expiresAt: expiresAt || 0 }));
+    } catch (e) {}
+  }
+
+  function clearAdmin() {
+    try { localStorage.removeItem(ADMIN_KEY); } catch (e) {}
+  }
+
+  /* 带鉴权的接口调用：公开接口也会走这里，令牌存在就带上 */
+  function apiFetch(path, options) {
+    var opts = options || {};
+    var headers = { 'content-type': 'application/json' };
+    var admin = readAdmin();
+    if (admin) headers.authorization = 'Bearer ' + admin.token;
+
+    return fetch(API_BASE + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    }).then(function (r) {
+      return r.json().catch(function () { throw new Error('HTTP ' + r.status); })
+        .then(function (d) {
+          if (!r.ok || !d || d.code !== 0) {
+            throw new Error((d && d.message) || ('HTTP ' + r.status));
+          }
+          return d.data;
+        });
+    });
+  }
+
+  function isHidden(item) {
+    return !!(item && item.bvid && state.hidden[item.bvid]);
+  }
+
+  function hiddenCount() {
+    return Object.keys(state.hidden).length;
+  }
+
+  function syncAdminUI() {
+    var on = !!readAdmin();
+    document.body.classList.toggle('is-admin', on);
+    if (el.hiddenBtn) {
+      el.hiddenBtn.hidden = !on;
+      if (el.hiddenNum) el.hiddenNum.textContent = String(hiddenCount());
+    }
+  }
+
+  /* 公开接口：拿一份被隐藏的 bvid 名单 */
+  function loadHidden() {
+    return apiFetch('/api/fav/hidden').then(function (d) {
+      var map = {};
+      ((d && d.bvids) || []).forEach(function (b) { map[b] = true; });
+      state.hidden = map;
+      syncAdminUI();
+      if (state.all && state.all.length) { applyFilter(); renderGrid(); renderPager(); renderStat(); }
+    }).catch(function () {
+      /* 接口异常就按没隐藏处理，不影响浏览 */
+    });
+  }
+
+  function hideButton(item) {
+    var btn = document.createElement('span');
+    btn.className = 'hide-btn';
+    btn.setAttribute('role', 'button');
+    btn.setAttribute('tabindex', '0');
+    btn.setAttribute('aria-label', '隐藏这条收藏');
+    btn.title = '隐藏这条收藏（访客看不到）';
+    btn.textContent = '✕';
+
+    var act = function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideItem(item);
+    };
+    btn.addEventListener('click', act);
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') act(e);
+    });
+    return btn;
+  }
+
+  function hideItem(item) {
+    if (!item || !item.bvid) return;
+    if (!readAdmin()) { openAdmin(); return; }
+
+    apiFetch('/api/fav/hidden', {
+      method: 'POST',
+      body: { bvid: item.bvid, title: item.title || '' }
+    }).then(function () {
+      state.hidden[item.bvid] = true;
+      syncAdminUI();
+      renderAll();
+      showToast('已隐藏：' + (item.title || item.bvid));
+    }).catch(function (e) {
+      showToast('隐藏失败：' + (e.message || e));
+      if (String(e.message || '').indexOf('登录') >= 0) { clearAdmin(); syncAdminUI(); }
+    });
+  }
+
+  function openAdmin() {
+    if (!el.adminModal) return;
+    if (el.adminMsg) el.adminMsg.textContent = '';
+    if (el.adminPwd) el.adminPwd.value = '';
+    el.adminModal.hidden = false;
+    setTimeout(function () { if (el.adminPwd) el.adminPwd.focus(); }, 30);
+  }
+
+  function closeAdmin() { if (el.adminModal) el.adminModal.hidden = true; }
+
+  function submitAdmin() {
+    var pwd = (el.adminPwd.value || '').trim();
+    if (!pwd) { el.adminMsg.textContent = '请输入管理密码'; return; }
+
+    el.adminOk.disabled = true;
+    el.adminOk.textContent = '登录中…';
+
+    fetch(API_BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: pwd, remember: true })
+    }).then(function (r) {
+      return r.json().catch(function () { throw new Error('HTTP ' + r.status); })
+        .then(function (d) {
+          if (!r.ok || !d || d.code !== 0) {
+            throw new Error((d && d.message) || ('HTTP ' + r.status));
+          }
+          return d.data;
+        });
+    }).then(function (d) {
+      saveAdmin(d.token, d.expiresAt);
+      closeAdmin();
+      syncAdminUI();
+      renderAll();
+      showToast('已登录，卡片右上角可以隐藏了');
+    }).catch(function (e) {
+      el.adminMsg.textContent = e.message || '登录失败';
+    }).then(function () {
+      el.adminOk.disabled = false;
+      el.adminOk.textContent = '登录';
+    });
+  }
+
+  function openHiddenList() {
+    if (!readAdmin()) { openAdmin(); return; }
+    if (!el.hiddenModal) return;
+    el.hiddenList.textContent = '';
+    el.hiddenMsg.textContent = '加载中…';
+    el.hiddenModal.hidden = false;
+
+    apiFetch('/api/fav/hidden/all').then(function (d) {
+      var list = (d && d.list) || [];
+      el.hiddenMsg.textContent = '';
+      el.hiddenList.textContent = '';
+      if (!list.length) {
+        var li = document.createElement('li');
+        li.className = 'hl-empty';
+        li.textContent = '还没有隐藏任何收藏';
+        el.hiddenList.appendChild(li);
+        return;
+      }
+      list.forEach(function (row) { el.hiddenList.appendChild(hiddenRow(row)); });
+    }).catch(function (e) {
+      el.hiddenMsg.textContent = e.message || '加载失败';
+    });
+  }
+
+  function closeHiddenList() { if (el.hiddenModal) el.hiddenModal.hidden = true; }
+
+  function hiddenRow(row) {
+    var li = document.createElement('li');
+
+    var t = document.createElement('span');
+    t.className = 'hl-title';
+    t.textContent = row.title || row.bvid;
+    t.title = row.title || row.bvid;
+
+    var time = document.createElement('span');
+    time.className = 'hl-time';
+    time.textContent = row.hiddenAt ? fmtSync(Math.floor(row.hiddenAt / 1000)) : '';
+
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'hl-back';
+    back.textContent = '恢复';
+    back.addEventListener('click', function () { unhideItem(row, li); });
+
+    li.appendChild(t);
+    li.appendChild(time);
+    li.appendChild(back);
+    return li;
+  }
+
+  function unhideItem(row, li) {
+    apiFetch('/api/fav/hidden', { method: 'DELETE', body: { bvid: row.bvid } })
+      .then(function () {
+        delete state.hidden[row.bvid];
+        if (li && li.parentNode) li.parentNode.removeChild(li);
+        syncAdminUI();
+        renderAll();
+        showToast('已恢复：' + (row.title || row.bvid));
+        if (el.hiddenList && !el.hiddenList.children.length) openHiddenList();
+      })
+      .catch(function (e) {
+        el.hiddenMsg.textContent = e.message || '恢复失败';
+      });
+  }
+
+  function logoutAdmin() {
+    apiFetch('/api/logout', { method: 'POST' }).catch(function () {});
+    clearAdmin();
+    closeHiddenList();
+    syncAdminUI();
+    renderAll();
+    showToast('已退出管理');
+  }
+
+  function initHidden() {
+    if (el.adminBtn) {
+      el.adminBtn.addEventListener('click', function () {
+        if (readAdmin()) openHiddenList(); else openAdmin();
+      });
+    }
+    if (el.hiddenBtn) el.hiddenBtn.addEventListener('click', openHiddenList);
+    if (el.adminOk) el.adminOk.addEventListener('click', submitAdmin);
+    if (el.adminCancel) el.adminCancel.addEventListener('click', closeAdmin);
+    if (el.adminClose) el.adminClose.addEventListener('click', closeAdmin);
+    if (el.adminModal) {
+      el.adminModal.querySelector('[data-close]').addEventListener('click', closeAdmin);
+    }
+    if (el.hiddenClose) el.hiddenClose.addEventListener('click', closeHiddenList);
+    if (el.hiddenDone) el.hiddenDone.addEventListener('click', closeHiddenList);
+    if (el.hiddenModal) {
+      el.hiddenModal.querySelector('[data-close]').addEventListener('click', closeHiddenList);
+    }
+    if (el.logoutBtn) el.logoutBtn.addEventListener('click', logoutAdmin);
+    if (el.adminPwd) {
+      el.adminPwd.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') submitAdmin();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (el.adminModal && !el.adminModal.hidden) closeAdmin();
+      else if (el.hiddenModal && !el.hiddenModal.hidden) closeHiddenList();
+    });
+
+    syncAdminUI();
+    loadHidden();
+  }
+
   /* 页眉工具入口：与首页共用后台「站点设置」里的同一个开关 */
   function initBiliTool() {
     var link = document.getElementById('biliToolLink');
@@ -1216,6 +1679,7 @@ html[data-skin="night"] .modal-card {
     initTheme();
     initBiliTool();
     initRefresh();
+    initHidden();
     readUrl();
 
     var data = window.FAV_DATA;
