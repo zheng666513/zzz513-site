@@ -594,22 +594,30 @@ body.is-admin .card .hide-btn { display: flex; }
 .hidden-btn b { color: var(--ink); font-weight: 600; }
 .hidden-btn:hover { border-color: var(--sage); color: var(--sage-deep); }
 
-/* 页脚的管理入口，低调一点 */
-.foot-admin {
-  margin-left: 8px;
+/* 工具栏里的管理齿轮，低调一点 */
+.tool-admin {
+  margin-left: 6px;
   border: 0;
   background: none;
   color: var(--ink-soft);
   opacity: 0.55;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
-  padding: 0 4px;
-  transition: opacity 0.18s ease, color 0.18s ease;
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 50%;
+  transition: opacity 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 
-.foot-admin:hover,
-.foot-admin:focus-visible { opacity: 1; color: var(--sage-deep); }
+.tool-admin:hover,
+.tool-admin:focus-visible {
+  opacity: 1;
+  color: var(--sage-deep);
+  background: var(--line);
+}
+
+body.is-admin .tool-admin { opacity: 0.9; color: var(--sage-deep); }
 
 /* 登录密码框 */
 .admin-input {
@@ -731,6 +739,9 @@ body.is-admin .card .hide-btn { display: flex; }
 
     <!-- 登录后才出现：查看/恢复已隐藏的收藏 -->
     <button class="hidden-btn" id="hiddenBtn" type="button" hidden>已隐藏 <b id="hiddenNum">0</b></button>
+
+    <!-- 管理入口：没登录时点开是密码框 -->
+    <button class="tool-admin" id="adminBtn" type="button" aria-label="站点管理" title="站点管理">⚙</button>
   </div>
 
   <!-- 状态占位：失败 / 空 / 搜不到 -->
@@ -744,10 +755,7 @@ body.is-admin .card .hide-btn { display: flex; }
 
 </main>
 
-<footer class="wrap foot">
-  © 2026 zzz513.xyz
-  <button class="foot-admin" id="adminBtn" type="button" aria-label="站点管理" title="站点管理">⚙</button>
-</footer>
+<footer class="wrap foot">© 2026 zzz513.xyz</footer>
 
 <!-- 强制刷新：图形验证码 -->
 <div class="modal" id="refreshModal" hidden>
