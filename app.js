@@ -670,6 +670,8 @@ function cmtRenderAuthUI() {
   if (on) {
     var em = document.getElementById('cmtUserEmail');
     if (em) em.textContent = maskEmail(cmtAuth.email);
+    var adminLink = document.getElementById('cmtAdminLink');
+    if (adminLink) adminLink.hidden = !cmtAuth.isAdmin;
     setTimeout(setupTurnstile, 60);
   }
 }
@@ -736,10 +738,19 @@ function cmtDoLogin() {
 
   api('/api/auth/email/verify', { method: 'POST', body: { email: email, code: code } })
     .then(function (data) {
-      cmtSaveAuth({ token: data.token, email: data.email, nickname: data.nickname || '' });
+      cmtSaveAuth({
+        token: data.token,
+        email: data.email,
+        nickname: data.nickname || '',
+        isAdmin: !!data.isAdmin
+      });
+      /* 管理员令牌同步给后台（同一个 localStorage 键），点了「进后台」不用再登一次 */
+      if (data.isAdmin) {
+        try { localStorage.setItem('zzz513.adminToken', data.token); } catch (e) {}
+      }
       cmtSetMsg('');
       cmtRenderAuthUI();
-      toast('登录成功，可以留言了', 'ok');
+      toast(data.isAdmin ? '登录成功（管理员）' : '登录成功，可以留言了', 'ok');
     })
     .catch(function (err) {
       cmtSetMsg(err.message || '登录失败');
@@ -750,7 +761,11 @@ function cmtDoLogin() {
 }
 
 function cmtLogout() {
+  var wasAdmin = !!cmtAuth.isAdmin;
   cmtSaveAuth(null);
+  if (wasAdmin) {
+    try { localStorage.removeItem('zzz513.adminToken'); } catch (e) {}
+  }
   resetTurnstile();
   cmtSetMsg('');
   var wrap = document.getElementById('cmtCodeRow');
@@ -771,6 +786,7 @@ function initCmtAuth() {
       .then(function (d) {
         cmtAuth.email = d.email;
         cmtAuth.nickname = d.nickname || cmtAuth.nickname || '';
+        cmtAuth.isAdmin = !!d.isAdmin;
         cmtSaveAuth(cmtAuth);
         cmtRenderAuthUI();
       })

@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f7f6f2'/%3E%3Ctext x='32' y='44' font-family='Songti SC,SimSun,serif' font-size='34' fill='%233a3a3a' text-anchor='middle'%3E%E9%9D%92%3C/text%3E%3C/svg%3E">
 <!-- 先把皮肤定下来再画第一帧，避免深色用户看到一下白闪 -->
 <script>try{var k=localStorage.getItem('zzz513.skin');if(k==='paper'||k==='night')document.documentElement.setAttribute('data-skin',k)}catch(e){}</script>
-<link rel="stylesheet" href="./style.css?v=20261215">
+<link rel="stylesheet" href="./style.css?v=20261215b">
 </head>
 <body>
 
@@ -90,6 +90,7 @@
 
       <div class="cmt-user" id="cmtUser" hidden>
         <span>已登录：<b id="cmtUserEmail"></b></span>
+        <a id="cmtAdminLink" class="cmt-admin-link" href="./admin.html" hidden>进后台</a>
         <button type="button" id="cmtLogout" class="cmt-logout">退出</button>
       </div>
     </div>
@@ -162,6 +163,6 @@
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./app.js?v=20261215" defer></script>
+<script src="./app.js?v=20261215b" defer></script>
 </body>
 </html>

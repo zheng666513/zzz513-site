@@ -1140,3 +1140,11 @@ html[data-skin="night"] .seg button.on { background: rgba(53, 224, 255, 0.16); c
 .cmt-login[hidden],
 .cmt-user[hidden],
 .cmt-row[hidden] { display: none !important; }
+
+.cmt-admin-link {
+  color: var(--sage-deep);
+  text-decoration: underline;
+  font-size: 13px;
+}
+
+.cmt-admin-link[hidden] { display: none !important; }
