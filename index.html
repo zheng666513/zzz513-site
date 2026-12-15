@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f7f6f2'/%3E%3Ctext x='32' y='44' font-family='Songti SC,SimSun,serif' font-size='34' fill='%233a3a3a' text-anchor='middle'%3E%E9%9D%92%3C/text%3E%3C/svg%3E">
 <!-- 先把皮肤定下来再画第一帧，避免深色用户看到一下白闪 -->
 <script>try{var k=localStorage.getItem('zzz513.skin');if(k==='paper'||k==='night')document.documentElement.setAttribute('data-skin',k)}catch(e){}</script>
-<link rel="stylesheet" href="./style.css?v=20261126">
+<link rel="stylesheet" href="./style.css?v=20261215">
 </head>
 <body>
 
@@ -71,18 +71,36 @@
       <span class="count" id="commentCount"></span>
     </div>
 
-    <form class="note-form" id="cmtForm" autocomplete="off">
+    <!-- 邮箱登录：未登录显示登录框，登录后显示身份 -->
+    <div class="cmt-auth" id="cmtAuth">
+      <div class="cmt-login" id="cmtLogin" hidden>
+        <p class="cmt-tip">留言前先验证一下邮箱，验证码会发到你的邮箱，邮箱不会公开显示。</p>
+        <div class="cmt-row">
+          <input id="cmtEmail" type="email" maxlength="120" placeholder="your@email.com"
+                 autocomplete="email" aria-label="邮箱">
+          <button type="button" id="cmtSendCode" class="btn btn-ghost">获取验证码</button>
+        </div>
+        <div class="cmt-row" id="cmtCodeRow" hidden>
+          <input id="cmtCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"
+                 autocomplete="one-time-code" aria-label="邮箱验证码">
+          <button type="button" id="cmtDoLogin" class="btn">登录</button>
+        </div>
+        <p class="cmt-msg" id="cmtAuthMsg" role="status"></p>
+      </div>
+
+      <div class="cmt-user" id="cmtUser" hidden>
+        <span>已登录：<b id="cmtUserEmail"></b></span>
+        <button type="button" id="cmtLogout" class="cmt-logout">退出</button>
+      </div>
+    </div>
+
+    <form class="note-form" id="cmtForm" autocomplete="off" hidden>
       <div class="nf-row">
-        <input id="cmtName" type="text" maxlength="20" placeholder="怎么称呼（不填也行）">
-        <input id="cmtContact" type="text" maxlength="100" placeholder="邮箱或主页（不公开）">
+        <input id="cmtName" type="text" maxlength="20" placeholder="显示昵称（不填就用邮箱前缀）">
       </div>
       <textarea id="cmtText" maxlength="1000" rows="3" placeholder="留一句。可以换行，链接会显示成「详情」。"></textarea>
       <div class="nf-foot">
-        <div class="cap">
-          <span>验证 <b id="capQuestion">…</b></span>
-          <button type="button" id="capRefresh">换一题</button>
-          <input id="capAnswer" inputmode="numeric" maxlength="6" placeholder="答案" aria-label="验证码答案">
-        </div>
+        <div class="ts-box" id="tsBox" aria-label="人机验证"></div>
         <button class="btn" type="submit" id="cmtSubmit">留一句</button>
       </div>
     </form>
@@ -144,6 +162,6 @@
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./app.js?v=20261126" defer></script>
+<script src="./app.js?v=20261215" defer></script>
 </body>
 </html>

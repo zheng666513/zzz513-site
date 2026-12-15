@@ -1057,3 +1057,86 @@ html[data-skin="night"] .seg button.on { background: rgba(53, 224, 255, 0.16); c
   .skin-panel { width: calc(100vw - 32px); max-width: 300px; }
   .icon-btn { width: 38px; height: 38px; }
 }
+
+/* ==========================================================================
+   评论区：邮箱登录 + Turnstile（2026-12-15）
+   ========================================================================== */
+.cmt-auth { margin: 0 0 14px; }
+
+.cmt-login {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmt-tip {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.cmt-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cmt-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.cmt-row input:focus {
+  outline: 2px solid var(--sage);
+  outline-offset: 1px;
+}
+
+.cmt-row .btn { white-space: nowrap; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost:hover { background: var(--line-soft); }
+
+.cmt-msg {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 13px;
+  color: #c25757;
+}
+
+.cmt-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink-mid);
+}
+
+.cmt-user b { color: var(--ink); font-weight: 600; }
+
+.cmt-logout {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sage-deep);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.ts-box { min-height: 68px; }
+
+/* flex 会盖掉默认的 [hidden]，这里强制隐藏 */
+.cmt-login[hidden],
+.cmt-user[hidden],
+.cmt-row[hidden] { display: none !important; }

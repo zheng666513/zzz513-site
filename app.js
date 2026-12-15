@@ -8,7 +8,7 @@ var API_BASE = 'https://api.zzz513.xyz';
 var site = null;
 var files = [];
 var view = { q: '', cat: '全部', tag: '' };
-var cmt = { scope: '', page: 1, items: [], captchaToken: '', loading: false };
+var cmt = { scope: '', page: 1, items: [], loading: false };
 
 /* ==========================================================================
    工具
@@ -71,6 +71,9 @@ function shade(hex, k) {
 function api(path, opt) {
   opt = opt || {};
   var init = { method: opt.method || 'GET', cache: 'no-store', headers: {} };
+  var extra = opt.headers || {};
+  Object.keys(extra).forEach(function (k) { init.headers[k] = extra[k]; });
+  if (cmtAuthToken && !init.headers.Authorization) init.headers.Authorization = 'Bearer ' + cmtAuthToken;
   if (opt.body !== undefined) {
     init.headers['content-type'] = 'application/json';
     init.body = JSON.stringify(opt.body);
@@ -242,7 +245,7 @@ function applySite(data) {
   if (c.enabled) {
     buildCommentScopes();
     loadComments(true);
-    refreshCaptcha();
+    initCmtAuth();
   }
 }
 
@@ -609,28 +612,241 @@ function loadComments(reset) {
   });
 }
 
-function refreshCaptcha() {
-  var q = document.getElementById('capQuestion');
-  if (!q) return;
-  q.textContent = '…';
-  api('/api/comments/captcha').then(function (data) {
-    cmt.captchaToken = data.token;
-    q.textContent = data.question;
+/* ==========================================================================
+   评论：邮箱验证码登录 + Cloudflare Turnstile
+   ========================================================================== */
+
+var CMT_TOKEN_KEY = 'zzz513.commenter';
+var cmtAuth = { token: '', email: '', nickname: '' };
+var cmtAuthToken = '';
+var cmtTimer = null;
+var tsWidgetId = null;
+var tsToken = '';
+var tsScriptLoading = null;
+
+function cmtSaveAuth(a) {
+  cmtAuth = a || { token: '', email: '', nickname: '' };
+  cmtAuthToken = cmtAuth.token || '';
+  try {
+    if (cmtAuth.token) localStorage.setItem(CMT_TOKEN_KEY, JSON.stringify(cmtAuth));
+    else localStorage.removeItem(CMT_TOKEN_KEY);
+  } catch (e) {}
+}
+
+function cmtLoadAuth() {
+  try {
+    var raw = localStorage.getItem(CMT_TOKEN_KEY);
+    if (!raw) return null;
+    var obj = JSON.parse(raw);
+    if (!obj || !obj.token) return null;
+    return obj;
+  } catch (e) { return null; }
+}
+
+function cmtSetMsg(text) {
+  var m = document.getElementById('cmtAuthMsg');
+  if (m) m.textContent = text || '';
+}
+
+/* 邮箱只露首字母：abc@qq.com → a***@qq.com */
+function maskEmail(email) {
+  var e = String(email || '');
+  var at = e.indexOf('@');
+  if (at <= 0) return e;
+  return e.slice(0, 1) + '***' + e.slice(at);
+}
+
+function cmtRenderAuthUI() {
+  var login = document.getElementById('cmtLogin');
+  var user = document.getElementById('cmtUser');
+  var form = document.getElementById('cmtForm');
+  if (!login || !user || !form) return;
+
+  var on = !!cmtAuthToken;
+  login.hidden = on;
+  user.hidden = !on;
+  form.hidden = !on;
+
+  if (on) {
+    var em = document.getElementById('cmtUserEmail');
+    if (em) em.textContent = maskEmail(cmtAuth.email);
+    setTimeout(setupTurnstile, 60);
+  }
+}
+
+function cmtStartCountdown(sec) {
+  var btn = document.getElementById('cmtSendCode');
+  if (!btn) return;
+  clearInterval(cmtTimer);
+  var left = sec;
+  btn.disabled = true;
+  btn.textContent = left + ' 秒';
+  cmtTimer = setInterval(function () {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(cmtTimer);
+      btn.disabled = false;
+      btn.textContent = '获取验证码';
+    } else {
+      btn.textContent = left + ' 秒';
+    }
+  }, 1000);
+}
+
+function cmtSendCode() {
+  var input = document.getElementById('cmtEmail');
+  var email = (input && input.value || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    cmtSetMsg('邮箱格式不对');
+    if (input) input.focus();
+    return;
+  }
+
+  cmtSetMsg('发送中…');
+  var btn = document.getElementById('cmtSendCode');
+  if (btn) btn.disabled = true;
+
+  api('/api/auth/email/send', { method: 'POST', body: { email: email } })
+    .then(function () {
+      cmtSetMsg('验证码已发到 ' + email + '，10 分钟内有效');
+      var wrap = document.getElementById('cmtCodeRow');
+      if (wrap) wrap.hidden = false;
+      var code = document.getElementById('cmtCode');
+      if (code) code.focus();
+      cmtStartCountdown(60);
+    })
+    .catch(function (err) {
+      if (btn) btn.disabled = false;
+      cmtSetMsg(err.message || '发送失败');
+    });
+}
+
+function cmtDoLogin() {
+  var email = (document.getElementById('cmtEmail').value || '').trim();
+  var code = (document.getElementById('cmtCode').value || '').trim();
+  if (!/^\d{6}$/.test(code)) {
+    cmtSetMsg('请输入 6 位数字验证码');
+    document.getElementById('cmtCode').focus();
+    return;
+  }
+
+  cmtSetMsg('验证中…');
+  var btn = document.getElementById('cmtDoLogin');
+  if (btn) { btn.disabled = true; btn.textContent = '登录中…'; }
+
+  api('/api/auth/email/verify', { method: 'POST', body: { email: email, code: code } })
+    .then(function (data) {
+      cmtSaveAuth({ token: data.token, email: data.email, nickname: data.nickname || '' });
+      cmtSetMsg('');
+      cmtRenderAuthUI();
+      toast('登录成功，可以留言了', 'ok');
+    })
+    .catch(function (err) {
+      cmtSetMsg(err.message || '登录失败');
+    })
+    .then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '登录'; }
+    });
+}
+
+function cmtLogout() {
+  cmtSaveAuth(null);
+  resetTurnstile();
+  cmtSetMsg('');
+  var wrap = document.getElementById('cmtCodeRow');
+  if (wrap) wrap.hidden = true;
+  var sendBtn = document.getElementById('cmtSendCode');
+  if (sendBtn) { clearInterval(cmtTimer); sendBtn.disabled = false; sendBtn.textContent = '获取验证码'; }
+  cmtRenderAuthUI();
+  toast('已退出登录', 'ok');
+}
+
+function initCmtAuth() {
+  var saved = cmtLoadAuth();
+  if (saved) {
+    cmtAuthToken = saved.token;
+    cmtAuth = saved;
+    /* 令牌可能过期：调一次 /api/auth/me 校验 */
+    api('/api/auth/me')
+      .then(function (d) {
+        cmtAuth.email = d.email;
+        cmtAuth.nickname = d.nickname || cmtAuth.nickname || '';
+        cmtSaveAuth(cmtAuth);
+        cmtRenderAuthUI();
+      })
+      .catch(function () {
+        cmtSaveAuth(null);
+        cmtRenderAuthUI();
+      });
+  }
+  cmtRenderAuthUI();
+}
+
+/* ---------------- Turnstile ---------------- */
+
+function loadTsScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (tsScriptLoading) return tsScriptLoading;
+
+  tsScriptLoading = new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.defer = true;
+    s.onload = function () { resolve(); };
+    s.onerror = function () { tsScriptLoading = null; reject(new Error('Turnstile 加载失败')); };
+    document.head.appendChild(s);
+  });
+  return tsScriptLoading;
+}
+
+function setupTurnstile() {
+  var box = document.getElementById('tsBox');
+  if (!box) return;
+  var key = (site && site.site && site.site.turnstileSiteKey) || '';
+
+  /* 后台没配 Turnstile 就不渲染，提交时也不要求 */
+  if (!key) { box.hidden = true; return; }
+  if (box.getAttribute('data-ready') === '1') return;
+
+  loadTsScript().then(function () {
+    if (!window.turnstile) return;
+    box.setAttribute('data-ready', '1');
+    try {
+      tsWidgetId = window.turnstile.render(box, {
+        sitekey: key,
+        theme: 'auto',
+        callback: function (token) { tsToken = token; },
+        'expired-callback': function () { tsToken = ''; },
+        'error-callback': function () { tsToken = ''; }
+      });
+    } catch (e) {
+      box.setAttribute('data-ready', '0');
+    }
   }).catch(function () {
-    q.textContent = '加载失败';
-    cmt.captchaToken = '';
+    cmtSetMsg('人机验证组件加载失败，请刷新页面再试');
   });
 }
+
+function resetTurnstile() {
+  tsToken = '';
+  if (tsWidgetId !== null && window.turnstile) {
+    try { window.turnstile.reset(tsWidgetId); } catch (e) {}
+  }
+}
+
+/* ---------------- 提交评论 ---------------- */
 
 function submitComment(e) {
   e.preventDefault();
   var btn = document.getElementById('cmtSubmit');
   var text = document.getElementById('cmtText');
-  var answer = document.getElementById('capAnswer').value.trim();
 
+  if (!cmtAuthToken) { toast('请先用邮箱登录', 'err'); return; }
   if (!text.value.trim()) { toast('先写点什么', 'err'); text.focus(); return; }
-  if (!answer) { toast('算一下验证码', 'err'); document.getElementById('capAnswer').focus(); return; }
-  if (!cmt.captchaToken) { toast('验证码还没加载好，点「换一题」', 'err'); return; }
+
+  var needTs = !!(site && site.site && site.site.turnstileSiteKey);
+  if (needTs && !tsToken) { toast('请先完成上方的人机验证', 'err'); return; }
 
   btn.disabled = true;
   btn.textContent = '提交中';
@@ -640,21 +856,22 @@ function submitComment(e) {
     body: {
       resourceId: cmt.scope || null,
       nickname: document.getElementById('cmtName').value,
-      contact: document.getElementById('cmtContact').value,
       content: text.value,
-      captchaToken: cmt.captchaToken,
-      captchaAnswer: answer
+      turnstileToken: tsToken
     }
   }).then(function () {
     toast('留上了', 'ok');
     text.value = '';
-    document.getElementById('capAnswer').value = '';
-    refreshCaptcha();
+    resetTurnstile();
     loadComments(true);
   }).catch(function (err) {
     toast(err.message || '没发出去', 'err');
-    refreshCaptcha();
-    document.getElementById('capAnswer').value = '';
+    resetTurnstile();
+    /* 令牌过期：退回登录态 */
+    if (/登录/.test(String(err.message || ''))) {
+      cmtSaveAuth(null);
+      cmtRenderAuthUI();
+    }
   }).then(function () {
     btn.disabled = false;
     btn.textContent = '留一句';
@@ -1271,7 +1488,18 @@ function initSkin() {
 function boot() {
   bindFileEvents();
   document.getElementById('cmtForm').addEventListener('submit', submitComment);
-  document.getElementById('capRefresh').addEventListener('click', refreshCaptcha);
+
+  /* 邮箱登录按钮 */
+  var btnSend = document.getElementById('cmtSendCode');
+  if (btnSend) btnSend.addEventListener('click', cmtSendCode);
+  var btnLogin = document.getElementById('cmtDoLogin');
+  if (btnLogin) btnLogin.addEventListener('click', cmtDoLogin);
+  var btnLogout = document.getElementById('cmtLogout');
+  if (btnLogout) btnLogout.addEventListener('click', cmtLogout);
+  var codeInput = document.getElementById('cmtCode');
+  if (codeInput) codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') cmtDoLogin(); });
+  var emailInput = document.getElementById('cmtEmail');
+  if (emailInput) emailInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') cmtSendCode(); });
   initHalo();
   initSkin();
   initCorner();
