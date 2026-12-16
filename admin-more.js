@@ -536,6 +536,11 @@ Views.settings = async function (box) {
           '<label class="check"><input type="checkbox" id="sReview"' + (s.commentReview === '1' ? ' checked' : '') + '> 评论先审后发</label>' +
           '<label class="check"><input type="checkbox" id="sBiliTool"' + (s.biliToolEnabled !== '0' ? ' checked' : '') + '> 显示「bilibili视频转换mp3」入口</label>' +
         '</div>' +
+        '<div class="field full" style="margin-top:18px">' +
+          '<label class="label" for="sAllowedOrigins">跨域白名单（允许哪些站点来源调用接口）</label>' +
+          '<textarea class="textarea" id="sAllowedOrigins" style="min-height:86px" placeholder="https://zzz513.xyz&#10;https://tx.zzz513.xyz">' + esc(s.allowedOrigins || '') + '</textarea>' +
+          '<div class="hint">每行一个（或逗号分隔），必须 https:// 开头、只写域名不要带路径。留空则沿用部署配置（wrangler.toml 的 ALLOWED_ORIGIN）。保存后立即生效，不用重新部署；别把不认识的域名加进来。</div>' +
+        '</div>' +
         '<div class="hint" style="margin-top:10px">改完记得点右上角「保存设置」——前台刷新即生效，不用重新部署。</div>' +
       '</div>' +
     '</div>';
@@ -698,6 +703,7 @@ Views.settings = async function (box) {
       commentsEnabled: $('#sComments', box).checked,
       commentReview: $('#sReview', box).checked,
       biliToolEnabled: $('#sBiliTool', box).checked,
+      allowedOrigins: $('#sAllowedOrigins', box).value.trim(),
       socialLinks: socialDraft.filter(function (x) { return x.name && x.url; })
     };
 
