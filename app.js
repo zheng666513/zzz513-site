@@ -247,6 +247,15 @@ function applySite(data) {
     loadComments(true);
     initCmtAuth();
   }
+
+  /* 数据到了：撤掉首帧遮罩（一次画出新文案），并记一份给下次首帧用 */
+  document.documentElement.classList.remove('site-booting');
+  try {
+    localStorage.setItem('zzz513.site', JSON.stringify({
+      title: title,
+      skin: (t.skin === 'paper' ? 'paper' : 'night')
+    }));
+  } catch (e) {}
 }
 
 function applyBackground(t) {
@@ -1549,6 +1558,7 @@ function boot() {
     }
   }).catch(function (err) {
     console.error(err);
+    document.documentElement.classList.remove('site-booting');
     var e = errText(err);
     box.removeAttribute('aria-busy');
     document.getElementById('fileCount').textContent = '';

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-skin="night">
+<html lang="zh-CN" data-skin="night" class="site-booting">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,8 +12,37 @@
 <meta property="og:description" content="青野。一个抽屉式的页面：整理过的资料、随手写的字，都能点开。">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f7f6f2'/%3E%3Ctext x='32' y='44' font-family='Songti SC,SimSun,serif' font-size='34' fill='%233a3a3a' text-anchor='middle'%3E%E9%9D%92%3C/text%3E%3C/svg%3E">
-<!-- 先把皮肤定下来再画第一帧，避免深色用户看到一下白闪 -->
-<script>try{var k=localStorage.getItem('zzz513.skin');if(k==='paper'||k==='night')document.documentElement.setAttribute('data-skin',k)}catch(e){}</script>
+<!-- 首帧先定皮肤 + 用上次缓存的站点信息预置标题，避免先闪一遍默认文案 -->
+<script>
+(function () {
+  try {
+    var k = localStorage.getItem('zzz513.skin');
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem('zzz513.site') || 'null'); } catch (e) {}
+
+    if (k !== 'paper' && k !== 'night' && cached && (cached.skin === 'paper' || cached.skin === 'night')) {
+      k = cached.skin;
+    }
+    if (k === 'paper' || k === 'night') document.documentElement.setAttribute('data-skin', k);
+    if (cached && cached.title) document.title = cached.title;
+  } catch (e) {}
+
+  /* 兜底：接口挂掉或太慢时最多藏 3 秒，别让页面一直空着 */
+  setTimeout(function () {
+    document.documentElement.classList.remove('site-booting');
+  }, 3000);
+})();
+</script>
+<style>
+  /* 这些文字会被 /api/site 覆盖：首帧先藏起来，等数据回来一次画出来，避免先闪旧的默认文案 */
+  html.site-booting #siteTitle,
+  html.site-booting #avatar,
+  html.site-booting #heroLine,
+  html.site-booting #siteSubtitle,
+  html.site-booting #siteBio,
+  html.site-booting #footText,
+  html.site-booting #linkList { visibility: hidden; }
+</style>
 <link rel="stylesheet" href="./style.css?v=20261215b">
 </head>
 <body>
@@ -163,6 +192,6 @@
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="./app.js?v=20261215b" defer></script>
+<script src="./app.js?v=20261216c" defer></script>
 </body>
 </html>
